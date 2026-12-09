@@ -15,6 +15,8 @@
 
 ### Bugfixes
 
+- [GHSA-h586-79f8-86p4](https://github.com/arkworks-rs/crypto-primitives/security/advisories/GHSA-h586-79f8-86p4) Fix `MultiPath::verify`, which accepted multi-proofs in which only the first opening was valid.
+
 ## v0.5.0
 
 - [\#120](https://github.com/arkworks-rs/crypto-primitives/pull/120) Add input size check to `bowe_hopwood::CRHGadget::evaluate`.
