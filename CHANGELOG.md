@@ -1,6 +1,14 @@
 # CHANGELOG
 
-## Pending
+## v0.5.1
+
+### Bugfixes
+
+- [\#185](https://github.com/arkworks-rs/crypto-primitives/pull/185) Fix `MultiPath::verify`, which accepted multi-proofs in which only the first opening was valid ([GHSA-h586-79f8-86p4](https://github.com/arkworks-rs/crypto-primitives/security/advisories/GHSA-h586-79f8-86p4)). Found by [@tremblaythibaultl](https://github.com/tremblaythibaultl).
+- [\#185](https://github.com/arkworks-rs/crypto-primitives/pull/185) `MultiPath::verify` now returns `Ok(false)` instead of panicking on malformed multi-proofs, and rejects leaf indexes outside of the tree and a number of leaves that differs from the number of openings.
+- [\#185](https://github.com/arkworks-rs/crypto-primitives/pull/185) `Path::verify` now rejects leaf indexes outside of the tree.
+
+## v0.5.0
 
 - [\#120](https://github.com/arkworks-rs/crypto-primitives/pull/120) Add input size check to `bowe_hopwood::CRHGadget::evaluate`.
 
