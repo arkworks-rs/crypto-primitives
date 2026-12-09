@@ -187,6 +187,7 @@ mod field_mt_tests {
         crh::poseidon,
         merkle_tree::{
             tests::test_utils::poseidon_parameters, Config, IdentityDigestConverter, MerkleTree,
+            MultiPath,
         },
     };
     use ark_std::{test_rng, One, UniformRand};
@@ -453,5 +454,61 @@ mod field_mt_tests {
         assert!(!long_first
             .verify(&params, &params, &root, opened.clone())
             .unwrap());
+    }
+
+    /// Malformed multi-proofs, and a number of leaves that differs from the
+    /// number of openings, must be rejected without panicking.
+    #[test]
+    fn multi_proof_rejects_malformed_input() {
+        let params = poseidon_parameters();
+        let (tree, leaves) = rand_tree(16);
+        let root = tree.root();
+        let opened = [leaves[0].clone(), leaves[5].clone()];
+
+        let honest = tree.generate_multi_proof([0, 5]).unwrap();
+        let path_len = honest.auth_paths_suffixes[0].len();
+        let verify = |proof: &MultiPath<FieldMTConfig>, leaves: &[Vec<F>]| {
+            proof
+                .verify(&params, &params, &root, leaves.to_vec())
+                .unwrap()
+        };
+        assert!(verify(&honest, &opened));
+
+        // no opening at all
+        assert!(!verify(&MultiPath::default(), &[]));
+        assert!(!verify(&tree.generate_multi_proof([]).unwrap(), &[]));
+
+        // components of different lengths
+        let mut proof = honest.clone();
+        proof.leaf_indexes.push(7);
+        assert!(!verify(&proof, &opened));
+        let mut proof = honest.clone();
+        proof.leaf_indexes.pop();
+        assert!(!verify(&proof, &opened));
+        let mut proof = honest.clone();
+        proof.leaf_siblings_hashes.pop();
+        assert!(!verify(&proof, &opened));
+        let mut proof = honest.clone();
+        proof.auth_paths_prefix_lenghts.pop();
+        assert!(!verify(&proof, &opened));
+        let mut proof = honest.clone();
+        proof.auth_paths_suffixes.pop();
+        assert!(!verify(&proof, &opened));
+
+        // too few and too many leaves
+        assert!(!verify(&honest, &opened[..1]));
+        assert!(!verify(&honest, &[]));
+        let mut too_many = opened.to_vec();
+        too_many.push(leaves[6].clone());
+        assert!(!verify(&honest, &too_many));
+
+        // prefix longer than the previous path
+        for prefix_len in [path_len + 1, usize::MAX] {
+            let mut proof = honest.clone();
+            proof.auth_paths_prefix_lenghts[1] = prefix_len;
+            assert!(!verify(&proof, &opened));
+            proof.auth_paths_suffixes[1].clear();
+            assert!(!verify(&proof, &opened));
+        }
     }
 }
