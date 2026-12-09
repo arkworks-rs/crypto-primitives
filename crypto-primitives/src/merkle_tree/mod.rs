@@ -261,6 +261,9 @@ impl<P: Config> MultiPath<P> {
     /// * `leaf_size`: leaf size in number of bytes
     ///
     /// `verify` infers the tree height by setting `tree_height = self.auth_paths_suffixes[0].len() + 2`
+    ///
+    /// Returns `Ok(false)` if the multi-proof is malformed, if it does not contain any opening,
+    /// or if the number of `leaves` is not the number of indexes in `self.leaf_indexes`.
     pub fn verify<L: Borrow<P::Leaf> + Clone>(
         &self,
         leaf_hash_params: &LeafParam<P>,
@@ -268,6 +271,17 @@ impl<P: Config> MultiPath<P> {
         root_hash: &P::InnerDigest,
         leaves: impl IntoIterator<Item = L>,
     ) -> Result<bool, crate::Error> {
+        // a multi-proof must contain at least one opening, and one entry per
+        // opening in each of its components
+        let num_openings = self.leaf_indexes.len();
+        if num_openings == 0
+            || self.leaf_siblings_hashes.len() != num_openings
+            || self.auth_paths_prefix_lenghts.len() != num_openings
+            || self.auth_paths_suffixes.len() != num_openings
+        {
+            return Ok(false);
+        }
+
         // every authentication path must have the length of the first one
         let path_len = self.auth_paths_suffixes[0].len();
         let mut leaves = leaves.into_iter();
@@ -286,22 +300,26 @@ impl<P: Config> MultiPath<P> {
         // init prev path for decoding
         let mut prev_path: Vec<_> = self.auth_paths_suffixes[0].clone();
 
-        for i in 0..self.leaf_indexes.len() {
+        for i in 0..num_openings {
             let leaf_index = self.leaf_indexes[i];
-            let leaf = leaves.next().unwrap();
+            let leaf = match leaves.next() {
+                Some(leaf) => leaf,
+                // fewer leaves than openings
+                None => return Ok(false),
+            };
             let leaf_sibling_hash = &self.leaf_siblings_hashes[i];
 
-            // decode i-th auth path
-            let auth_path = prefix_decode_path(
-                &prev_path,
-                self.auth_paths_prefix_lenghts[i],
-                &self.auth_paths_suffixes[i],
-            );
+            let prefix_len = self.auth_paths_prefix_lenghts[i];
+            let suffix = &self.auth_paths_suffixes[i];
             // Paths of different lengths would make the same key of `hash_lut`
-            // refer to different nodes.
-            if auth_path.len() != path_len {
+            // refer to different nodes. As `prev_path` has length `path_len`,
+            // this also ensures that it contains the whole prefix.
+            if prefix_len.checked_add(suffix.len()) != Some(path_len) {
                 return Ok(false);
             }
+
+            // decode i-th auth path
+            let auth_path = prefix_decode_path(&prev_path, prefix_len, suffix);
             // update prev path for decoding next one
             prev_path = auth_path.clone();
 
@@ -351,6 +369,11 @@ impl<P: Config> MultiPath<P> {
             if !is_valid_path {
                 return Ok(false);
             }
+        }
+
+        // more leaves than openings
+        if leaves.next().is_some() {
+            return Ok(false);
         }
         Ok(true)
     }
