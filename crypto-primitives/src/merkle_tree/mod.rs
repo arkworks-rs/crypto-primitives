@@ -169,6 +169,8 @@ impl<P: Config> Path<P> {
     /// * `leaf_size`: leaf size in number of bytes
     ///
     /// `verify` infers the tree height by setting `tree_height = self.auth_path.len() + 2`
+    ///
+    /// Returns `Ok(false)` if `self.leaf_index` is outside of the tree.
     pub fn verify<L: Borrow<P::Leaf>>(
         &self,
         leaf_hash_params: &LeafParam<P>,
@@ -201,6 +203,13 @@ impl<P: Config> Path<P> {
             // update curr_path_node
             curr_path_node = P::TwoToOneHash::compress(&two_to_one_params, &left, &right)?;
             index >>= 1;
+        }
+
+        // The path only covers the low bits of `self.leaf_index`. If anything is
+        // left of the index once the root is reached, the leaf index is outside
+        // of the tree.
+        if index != 0 {
+            return Ok(false);
         }
 
         // check if final hash is root

@@ -459,6 +459,45 @@ mod field_mt_tests {
     /// A leaf index that is outside of the tree must be rejected, even if its
     /// low bits are the index of the opened leaf.
     #[test]
+    fn proof_rejects_out_of_range_leaf_index() {
+        let params = poseidon_parameters();
+
+        for num_leaves in [2usize, 16] {
+            let (tree, leaves) = rand_tree(num_leaves);
+            let root = tree.root();
+
+            for index in [0, num_leaves - 1] {
+                let honest = tree.generate_proof(index).unwrap();
+                // the last index of the tree is accepted ...
+                assert!(honest
+                    .verify(&params, &params, &root, leaves[index].as_slice())
+                    .unwrap());
+
+                // ... but no index beyond it
+                for offset in [
+                    num_leaves,
+                    2 * num_leaves,
+                    3 * num_leaves,
+                    1 << 40,
+                    1 << (usize::BITS - 1),
+                    usize::MAX - (num_leaves - 1),
+                ] {
+                    let mut proof = honest.clone();
+                    proof.leaf_index = index + offset;
+                    assert!(
+                        !proof
+                            .verify(&params, &params, &root, leaves[index].as_slice())
+                            .unwrap(),
+                        "accepted leaf index {index} + {offset} in a tree of {num_leaves} leaves"
+                    );
+                }
+            }
+        }
+    }
+
+    /// A leaf index that is outside of the tree must be rejected, even if its
+    /// low bits are the index of the opened leaf.
+    #[test]
     fn multi_proof_rejects_out_of_range_leaf_index() {
         let params = poseidon_parameters();
 
