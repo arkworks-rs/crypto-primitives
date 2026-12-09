@@ -263,7 +263,8 @@ impl<P: Config> MultiPath<P> {
     /// `verify` infers the tree height by setting `tree_height = self.auth_paths_suffixes[0].len() + 2`
     ///
     /// Returns `Ok(false)` if the multi-proof is malformed, if it does not contain any opening,
-    /// or if the number of `leaves` is not the number of indexes in `self.leaf_indexes`.
+    /// if a leaf index is outside of the tree, or if the number of `leaves` is not the number
+    /// of indexes in `self.leaf_indexes`.
     pub fn verify<L: Borrow<P::Leaf> + Clone>(
         &self,
         leaf_hash_params: &LeafParam<P>,
@@ -342,6 +343,13 @@ impl<P: Config> MultiPath<P> {
 
             // Check levels between leaf level and root
             let is_valid_path = loop {
+                // The path only covers the low bits of `leaf_index`. If anything
+                // is left of the index once the root is reached, the leaf index
+                // is outside of the tree.
+                if level == 0 && index != 0 {
+                    break false;
+                }
+
                 match hash_lut.entry((level, index)) {
                     // This node is on a path that is already verified. The hash
                     // computed here must be the verified one, in which case the

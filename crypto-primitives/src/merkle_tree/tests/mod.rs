@@ -456,6 +456,67 @@ mod field_mt_tests {
             .unwrap());
     }
 
+    /// A leaf index that is outside of the tree must be rejected, even if its
+    /// low bits are the index of the opened leaf.
+    #[test]
+    fn multi_proof_rejects_out_of_range_leaf_index() {
+        let params = poseidon_parameters();
+
+        for num_leaves in [2usize, 16] {
+            let (tree, leaves) = rand_tree(num_leaves);
+            let root = tree.root();
+            let verify = |proof: &MultiPath<FieldMTConfig>, leaves: &[Vec<F>]| {
+                proof
+                    .verify(&params, &params, &root, leaves.to_vec())
+                    .unwrap()
+            };
+
+            // offsets that leave the low bits of the index unchanged
+            let offsets = [
+                num_leaves,
+                2 * num_leaves,
+                3 * num_leaves,
+                1 << 40,
+                1 << (usize::BITS - 1),
+                usize::MAX - (num_leaves - 1),
+            ];
+
+            for index in [0, num_leaves - 1] {
+                let opened = [leaves[index].clone()];
+                let honest = tree.generate_multi_proof([index]).unwrap();
+                // the last index of the tree is accepted ...
+                assert!(verify(&honest, &opened));
+
+                // ... but no index beyond it
+                for offset in offsets {
+                    let mut proof = honest.clone();
+                    proof.leaf_indexes[0] = index + offset;
+                    assert!(
+                        !verify(&proof, &opened),
+                        "accepted leaf index {index} + {offset} in a tree of {num_leaves} leaves"
+                    );
+                }
+            }
+
+            // out-of-range indexes in later openings, which can share nodes
+            // with the previous ones
+            let indexes = [0, num_leaves - 1];
+            let opened = [leaves[indexes[0]].clone(), leaves[indexes[1]].clone()];
+            let honest = tree.generate_multi_proof(indexes).unwrap();
+            assert!(verify(&honest, &opened));
+            for offset in offsets {
+                let mut proof = honest.clone();
+                proof.leaf_indexes[1] += offset;
+                assert!(!verify(&proof, &opened));
+
+                let mut proof = honest.clone();
+                proof.leaf_indexes[0] += offset;
+                proof.leaf_indexes[1] += offset;
+                assert!(!verify(&proof, &opened));
+            }
+        }
+    }
+
     /// Malformed multi-proofs, and a number of leaves that differs from the
     /// number of openings, must be rejected without panicking.
     #[test]
