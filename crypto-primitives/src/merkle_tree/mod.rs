@@ -15,7 +15,7 @@ use ark_std::{
     fmt::Debug,
     hash::{BuildHasherDefault, Hash},
 };
-use hashbrown::HashMap;
+use hashbrown::{hash_map::Entry, HashMap};
 #[cfg(feature = "parallel")]
 use rayon::prelude::*;
 
@@ -266,11 +266,19 @@ impl<P: Config> MultiPath<P> {
         root_hash: &P::InnerDigest,
         leaves: impl IntoIterator<Item = L>,
     ) -> Result<bool, crate::Error> {
-        let tree_height = self.auth_paths_suffixes[0].len() + 2;
+        // every authentication path must have the length of the first one
+        let path_len = self.auth_paths_suffixes[0].len();
         let mut leaves = leaves.into_iter();
 
-        // LookUp table to speedup computation avoid redundant hash computations
-        let mut hash_lut: HashMap<usize, P::InnerDigest, _> =
+        // LookUp table to speedup computation avoid redundant hash computations.
+        // It maps an inner node, identified by its level (the number of levels
+        // between the node and the root) and its index in that level, to its hash.
+        //
+        // A hash is only read from the table after the path that inserted it has
+        // been checked against `root_hash`, because `verify` returns as soon as a
+        // path fails. Hence every hash read from the table is known to hash up to
+        // `root_hash`.
+        let mut hash_lut: HashMap<(usize, usize), P::InnerDigest, _> =
             HashMap::with_hasher(BuildHasherDefault::<DefaultHasher>::default());
 
         // init prev path for decoding
@@ -287,6 +295,11 @@ impl<P: Config> MultiPath<P> {
                 self.auth_paths_prefix_lenghts[i],
                 &self.auth_paths_suffixes[i],
             );
+            // Paths of different lengths would make the same key of `hash_lut`
+            // refer to different nodes.
+            if auth_path.len() != path_len {
+                return Ok(false);
+            }
             // update prev path for decoding next one
             prev_path = auth_path.clone();
 
@@ -299,31 +312,41 @@ impl<P: Config> MultiPath<P> {
             let left_child = P::LeafInnerDigestConverter::convert(left_child)?;
             let right_child = P::LeafInnerDigestConverter::convert(right_child)?;
 
-            // we will use `index` variable to track the position of path
-            let mut index = leaf_index;
-            let mut index_in_tree = convert_index_to_last_level(leaf_index, tree_height);
-            index >>= 1;
-            index_in_tree = parent(index_in_tree).unwrap();
+            let mut curr_path_node =
+                P::TwoToOneHash::evaluate(&two_to_one_params, left_child, right_child)?;
 
-            let mut curr_path_node = hash_lut.entry(index_in_tree).or_insert_with(|| {
-                P::TwoToOneHash::evaluate(&two_to_one_params, left_child, right_child).unwrap()
-            });
+            // we will use `index` variable to track the position of path
+            let mut index = leaf_index >> 1;
+            // number of levels between `curr_path_node` and the root
+            let mut level = auth_path.len();
 
             // Check levels between leaf level and root
-            for level in (0..auth_path.len()).rev() {
+            let is_valid_path = loop {
+                match hash_lut.entry((level, index)) {
+                    // This node is on a path that is already verified. The hash
+                    // computed here must be the verified one, in which case the
+                    // rest of this path, up to the root, is verified as well.
+                    Entry::Occupied(entry) => break entry.get() == &curr_path_node,
+                    Entry::Vacant(entry) => {
+                        entry.insert(curr_path_node.clone());
+                    }
+                }
+
+                if level == 0 {
+                    // check if final hash is root
+                    break &curr_path_node == root_hash;
+                }
+                level -= 1;
+
                 // check if path node at this level is left or right
                 let (left, right) =
-                    select_left_right_child(index, curr_path_node, &auth_path[level])?;
+                    select_left_right_child(index, &curr_path_node, &auth_path[level])?;
                 // update curr_path_node
+                curr_path_node = P::TwoToOneHash::compress(&two_to_one_params, &left, &right)?;
                 index >>= 1;
-                index_in_tree = parent(index_in_tree).unwrap();
-                curr_path_node = hash_lut.entry(index_in_tree).or_insert_with(|| {
-                    P::TwoToOneHash::compress(&two_to_one_params, left, right).unwrap()
-                });
-            }
+            };
 
-            // check if final hash is root
-            if curr_path_node != root_hash {
+            if !is_valid_path {
                 return Ok(false);
             }
         }

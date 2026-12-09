@@ -307,4 +307,151 @@ mod field_mt_tests {
             ],
         )
     }
+
+    fn rand_tree(num_leaves: usize) -> (FieldMT, Vec<Vec<F>>) {
+        let mut rng = test_rng();
+        let leaves: Vec<Vec<F>> = (0..num_leaves)
+            .map(|_| (0..3).map(|_| F::rand(&mut rng)).collect())
+            .collect();
+        let params = poseidon_parameters();
+        let tree = FieldMT::new(&params, &params, &leaves).unwrap();
+        (tree, leaves)
+    }
+
+    /// Replacing any single opened leaf with a different value must make the
+    /// multi-proof fail, regardless of the position of that leaf in the proof.
+    #[test]
+    fn multi_proof_rejects_wrong_leaf() {
+        let params = poseidon_parameters();
+        let (tree, leaves) = rand_tree(16);
+        let root = tree.root();
+        let wrong_leaf = vec![F::one(); 3];
+
+        let index_sets: [&[usize]; 5] = [
+            &[0, 1],
+            &[0, 5],
+            &[2, 3, 9],
+            &[0, 15],
+            &[0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15],
+        ];
+
+        for indexes in index_sets {
+            let multi_proof = tree.generate_multi_proof(indexes.to_vec()).unwrap();
+            let opened: Vec<Vec<F>> = indexes.iter().map(|i| leaves[*i].clone()).collect();
+            assert!(multi_proof
+                .verify(&params, &params, &root, opened.clone())
+                .unwrap());
+
+            for pos in 0..indexes.len() {
+                let mut tampered = opened.clone();
+                tampered[pos] = wrong_leaf.clone();
+                assert!(
+                    !multi_proof
+                        .verify(&params, &params, &root, tampered)
+                        .unwrap(),
+                    "accepted a wrong leaf at position {pos} of indexes {indexes:?}"
+                );
+            }
+        }
+    }
+
+    /// Appending an opening for a leaf that is not in the tree to an otherwise
+    /// valid multi-proof must make the multi-proof fail.
+    #[test]
+    fn multi_proof_rejects_appended_forged_opening() {
+        let params = poseidon_parameters();
+        let (tree, leaves) = rand_tree(16);
+        let root = tree.root();
+        let wrong_leaf = vec![F::one(); 3];
+
+        for forged_index in 0..16 {
+            let mut multi_proof = tree.generate_multi_proof([0]).unwrap();
+            let path_len = multi_proof.auth_paths_suffixes[0].len();
+
+            // reuse the whole previous path, add no new sibling
+            multi_proof.leaf_indexes.push(forged_index);
+            multi_proof.leaf_siblings_hashes.push(F::one());
+            multi_proof.auth_paths_prefix_lenghts.push(path_len);
+            multi_proof.auth_paths_suffixes.push(Vec::new());
+
+            assert!(
+                !multi_proof
+                    .verify(
+                        &params,
+                        &params,
+                        &root,
+                        [leaves[0].clone(), wrong_leaf.clone()]
+                    )
+                    .unwrap(),
+                "accepted a forged opening at index {forged_index}"
+            );
+        }
+    }
+
+    /// The same leaf index opened twice must be accepted only if both
+    /// openings are for the actual leaf.
+    #[test]
+    fn multi_proof_duplicate_index() {
+        let params = poseidon_parameters();
+        let (tree, leaves) = rand_tree(16);
+        let root = tree.root();
+        let wrong_leaf = vec![F::one(); 3];
+
+        let mut multi_proof = tree.generate_multi_proof([6]).unwrap();
+        let path_len = multi_proof.auth_paths_suffixes[0].len();
+        multi_proof.leaf_indexes.push(6);
+        multi_proof
+            .leaf_siblings_hashes
+            .push(multi_proof.leaf_siblings_hashes[0]);
+        multi_proof.auth_paths_prefix_lenghts.push(path_len);
+        multi_proof.auth_paths_suffixes.push(Vec::new());
+
+        assert!(multi_proof
+            .verify(
+                &params,
+                &params,
+                &root,
+                [leaves[6].clone(), leaves[6].clone()]
+            )
+            .unwrap());
+        assert!(!multi_proof
+            .verify(&params, &params, &root, [leaves[6].clone(), wrong_leaf])
+            .unwrap());
+    }
+
+    /// Openings whose decoded authentication paths do not all have the same
+    /// length must be rejected without panicking.
+    #[test]
+    fn multi_proof_rejects_inconsistent_path_lengths() {
+        let params = poseidon_parameters();
+        let (tree, leaves) = rand_tree(16);
+        let root = tree.root();
+        let opened = [leaves[0].clone(), leaves[5].clone()];
+
+        let honest = tree.generate_multi_proof([0, 5]).unwrap();
+        assert!(honest
+            .verify(&params, &params, &root, opened.clone())
+            .unwrap());
+
+        // second path too short
+        let mut short = honest.clone();
+        short.auth_paths_suffixes[1].pop();
+        assert!(!short
+            .verify(&params, &params, &root, opened.clone())
+            .unwrap());
+
+        // second path too long
+        let mut long = honest.clone();
+        long.auth_paths_suffixes[1].push(F::one());
+        assert!(!long
+            .verify(&params, &params, &root, opened.clone())
+            .unwrap());
+
+        // first path too long because of a non-zero prefix length
+        let mut long_first = honest.clone();
+        long_first.auth_paths_prefix_lenghts[0] = 1;
+        assert!(!long_first
+            .verify(&params, &params, &root, opened.clone())
+            .unwrap());
+    }
 }
