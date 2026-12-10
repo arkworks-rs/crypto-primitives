@@ -274,6 +274,12 @@ impl<P: Config> MultiPath<P> {
     /// Returns `Ok(false)` if the multi-proof is malformed, if it does not contain any opening,
     /// if a leaf index is outside of the tree, or if the number of `leaves` is not the number
     /// of indexes in `self.leaf_indexes`.
+    ///
+    /// `self.leaf_indexes` is part of the multi-proof: `verify` checks that the `i`-th leaf is
+    /// at index `self.leaf_indexes[i]`, not that these indexes are the ones that the caller
+    /// expects. A caller that verifies a multi-proof that it did not generate has to compare
+    /// `self.leaf_indexes` with the indexes that it expects to be opened. `verify` accepts
+    /// indexes in any order, and accepts an index that appears several times.
     pub fn verify<L: Borrow<P::Leaf> + Clone>(
         &self,
         leaf_hash_params: &LeafParam<P>,
@@ -654,6 +660,10 @@ impl<P: Config> MerkleTree<P> {
     /// ```ignore
     /// let ordered_leaves: Vec<_> = self.leaf_indexes.into_iter().map(|i| leaves[i]).collect();
     /// ```
+    /// An index that appears several times in `indexes` is opened once.
+    ///
+    /// `indexes` should not be empty: `MultiPath::verify` rejects a multi-proof without
+    /// any opening.
     pub fn generate_multi_proof(
         &self,
         indexes: impl IntoIterator<Item = usize>,
