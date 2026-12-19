@@ -211,7 +211,7 @@ macro_rules! impl_absorbable_signed {
             }
 
             fn to_sponge_field_elements<F: PrimeField>(&self, dest: &mut Vec<F>) {
-                let mut elem = F::from(self.abs() as $unsigned);
+                let mut elem = F::from(self.unsigned_abs());
                 if *self < 0 {
                     elem = -elem;
                 }
@@ -484,6 +484,33 @@ mod tests {
         sponge.absorb(&a.i);
         let out_manual = sponge.squeeze_bytes(32);
         assert_eq!(out_derived, out_manual);
+    }
+
+    #[test]
+    fn test_signed_min_to_sponge_field_elements() {
+        // `MIN` has no positive counterpart in its own type, so this must not overflow.
+        macro_rules! check {
+            ($signed:ident, $unsigned:ident) => {{
+                let expected = -Fr::from(($signed::MAX as $unsigned) + 1);
+                assert_eq!(
+                    $signed::MIN.to_sponge_field_elements_as_vec::<Fr>(),
+                    vec![expected]
+                );
+                assert_eq!(
+                    ($signed::MIN + 1).to_sponge_field_elements_as_vec::<Fr>(),
+                    vec![-Fr::from($signed::MAX as $unsigned)]
+                );
+            }};
+        }
+        check!(i8, u8);
+        check!(i16, u16);
+        check!(i32, u32);
+        check!(i64, u64);
+        check!(i128, u128);
+        assert_eq!(
+            isize::MIN.to_sponge_field_elements_as_vec::<Fr>(),
+            (isize::MIN as i64).to_sponge_field_elements_as_vec::<Fr>()
+        );
     }
 
     #[test]
