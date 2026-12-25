@@ -1,3 +1,9 @@
+//! Schnorr signature scheme.
+//!
+//! This is a standard Schnorr Sigma-protocol-based signature over a
+//! prime-order group `C`, using a hash function `D` for the Fiat–Shamir
+//! transform. It supports public-key and signature randomization.
+
 use crate::{signature::SignatureScheme, Error};
 use ark_ec::{AffineRepr, CurveGroup};
 use ark_ff::{
@@ -13,27 +19,38 @@ use digest::Digest;
 #[cfg(feature = "constraints")]
 pub mod constraints;
 
+/// The Schnorr signature scheme parameterised by a curve group `C` and a
+/// hash function `D`.
 pub struct Schnorr<C: CurveGroup, D: Digest> {
     _group: PhantomData<C>,
     _hash: PhantomData<D>,
 }
 
-#[derive(Derivative)]
-#[derivative(Clone(bound = "C: CurveGroup, H: Digest"), Debug)]
+/// Public parameters for Schnorr: a group generator and a random salt.
+#[derive(Educe)]
+#[educe(Clone(bound(C: CurveGroup, H: Digest)), Debug)]
 pub struct Parameters<C: CurveGroup, H: Digest> {
     _hash: PhantomData<H>,
+    /// The base-point generator.
     pub generator: C::Affine,
+    /// A random salt mixed into the hash during signing/verification.
     pub salt: [u8; 32],
 }
 
+/// A Schnorr public key (a curve point in affine form).
 pub type PublicKey<C> = <C as CurveGroup>::Affine;
 
+/// A Schnorr secret key (a scalar field element).
 #[derive(Clone, Default, Debug, CanonicalSerialize)]
 pub struct SecretKey<C: CurveGroup>(pub C::ScalarField);
 
+/// A Schnorr signature consisting of the prover's response and the verifier's
+/// challenge.
 #[derive(Clone, Default, Debug)]
 pub struct Signature<C: CurveGroup> {
+    /// The prover's response scalar `s = k - e·sk`.
     pub prover_response: C::ScalarField,
+    /// The verifier's challenge `e = H(salt || r || msg)`.
     pub verifier_challenge: C::ScalarField,
 }
 

@@ -11,8 +11,10 @@ use crate::{
     Error,
 };
 
-// Blake3 CRH over field elements.
-// Serializes field elements to bytes and hashes them resulting in a 32 byte digest.
+/// Blake3 CRH over field elements.
+///
+/// Serializes field elements to bytes and hashes them, producing a 32-byte
+/// [`ByteDigest`].
 #[derive(Clone)]
 pub struct Blake3CRH<F: Field> {
     _f: PhantomData<F>,
@@ -37,8 +39,9 @@ impl<F: Field> CRHScheme for Blake3CRH<F> {
     }
 }
 
-// Blake3 two-to-one CRH for internal Merkle tree nodes.
-// Hashes `left || right` using BLAKE3, producing a 32-byte digest.
+/// Blake3 two-to-one CRH for internal Merkle tree nodes.
+///
+/// Hashes `left || right` using Blake3, producing a 32-byte [`ByteDigest`].
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct Blake3TwoToOneCRH;
 

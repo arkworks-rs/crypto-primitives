@@ -1,3 +1,8 @@
+//! Blake2s-based pseudorandom function.
+//!
+//! Evaluates as `PRF(seed, input) = Blake2s(seed || input)`, where both the
+//! seed and input are 32-byte arrays.
+
 use crate::{prf::PRF, Error};
 #[cfg(not(feature = "std"))]
 use ark_std::vec::Vec;
@@ -7,6 +12,7 @@ use digest::Digest;
 #[cfg(feature = "constraints")]
 pub mod constraints;
 
+/// A PRF built from the Blake2s-256 hash function.
 #[derive(Clone)]
 pub struct Blake2s;
 
@@ -27,11 +33,17 @@ impl PRF for Blake2s {
     }
 }
 
+/// A Blake2s evaluator that accepts custom salt and personalization bytes via
+/// the Blake2s parameter block.
 #[derive(Clone)]
 pub struct Blake2sWithParameterBlock {
+    /// Output digest length in bytes.
     pub output_size: u8,
+    /// Key length in bytes (0 for unkeyed mode).
     pub key_size: u8,
+    /// An 8-byte salt value.
     pub salt: [u8; 8],
+    /// An 8-byte personalization string.
     pub personalization: [u8; 8],
 }
 

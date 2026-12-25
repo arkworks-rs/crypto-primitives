@@ -1,14 +1,17 @@
+//! A fixed-size byte-array wrapper for CRH digests.
+//!
+//! [`ByteDigest<N>`] implements the traits required by the Merkle tree
+//! [`Config`](crate::merkle_tree::Config) so that hash functions producing
+//! byte arrays (e.g. SHA-256, Blake3) can be used as leaf or inner hashes.
+
 use crate::sponge::Absorb;
 use ark_serialize::{CanonicalDeserialize, CanonicalSerialize};
 
 #[cfg(not(feature = "std"))]
 use ark_std::vec::Vec;
 
-// Some CRHs output byte arrays.
-
-// Merkle tree Config requires a trait that implements the following functions.
-// As far as I can tell (z-tech), this is the thinnest possible trait that satisfies the requirements.
-
+/// A fixed-size `[u8; N]` wrapper that satisfies all trait bounds required by
+/// the Merkle tree digest types (serialization, hashing, absorption, etc.).
 #[derive(Clone, Debug, Eq, PartialEq, Hash, CanonicalSerialize, CanonicalDeserialize)]
 pub struct ByteDigest<const N: usize>(pub [u8; N]);
 

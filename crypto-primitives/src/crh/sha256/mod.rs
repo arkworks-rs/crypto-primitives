@@ -1,3 +1,8 @@
+//! SHA-256 as a [`CRHScheme`] and [`TwoToOneCRHScheme`].
+//!
+//! No trusted setup is required. The output is a 32-byte digest stored as
+//! `Vec<u8>`.
+
 use crate::{
     crh::{CRHScheme, TwoToOneCRHScheme},
     Error,
@@ -7,7 +12,6 @@ use ark_std::vec::Vec;
 use ark_std::{borrow::Borrow, rand::Rng};
 use sha2::digest::Digest;
 
-// Re-export the RustCrypto Sha256 type and its associated traits
 pub use sha2::{digest, Sha256};
 
 #[cfg(feature = "constraints")]

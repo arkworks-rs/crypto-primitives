@@ -1,3 +1,9 @@
+//! ElGamal encryption scheme over a prime-order elliptic-curve group.
+//!
+//! * **Encrypt**: given public key `pk = sk·G`, randomness `r`, and message `m`
+//!   (a curve point), the ciphertext is `(r·G, m + r·pk)`.
+//! * **Decrypt**: given ciphertext `(c1, c2)`, recover `m = c2 - sk·c1`.
+
 use crate::{encryption::AsymmetricEncryptionScheme, Error};
 use ark_ec::{AdditiveGroup, CurveGroup};
 use ark_ff::{fields::PrimeField, UniformRand};
@@ -6,18 +12,24 @@ use ark_std::{marker::PhantomData, ops::Mul, rand::Rng};
 #[cfg(feature = "constraints")]
 pub mod constraints;
 
+/// The ElGamal encryption scheme over curve group `C`.
 pub struct ElGamal<C: CurveGroup> {
     _group: PhantomData<C>,
 }
 
+/// Public parameters: a generator point for the group.
 pub struct Parameters<C: CurveGroup> {
+    /// The base-point generator.
     pub generator: C::Affine,
 }
 
+/// An ElGamal public key (a curve point).
 pub type PublicKey<C> = <C as CurveGroup>::Affine;
 
+/// An ElGamal secret key (a scalar field element).
 pub struct SecretKey<C: CurveGroup>(pub C::ScalarField);
 
+/// Encryption randomness (a scalar field element).
 pub struct Randomness<C: CurveGroup>(pub C::ScalarField);
 
 impl<C: CurveGroup> UniformRand for Randomness<C> {
@@ -27,8 +39,10 @@ impl<C: CurveGroup> UniformRand for Randomness<C> {
     }
 }
 
+/// An ElGamal plaintext (a curve point in affine form).
 pub type Plaintext<C> = <C as CurveGroup>::Affine;
 
+/// An ElGamal ciphertext: a pair `(c1, c2)` of curve points.
 pub type Ciphertext<C> = (<C as CurveGroup>::Affine, <C as CurveGroup>::Affine);
 
 impl<C: CurveGroup> AsymmetricEncryptionScheme for ElGamal<C>

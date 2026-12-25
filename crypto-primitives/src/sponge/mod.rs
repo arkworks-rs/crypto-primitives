@@ -1,31 +1,39 @@
+//! Cryptographic sponge constructions.
+//!
+//! A cryptographic sponge alternates between *absorbing* input data and
+//! *squeezing* output bytes or field elements. The output depends on the full
+//! sequence of absorb/squeeze calls, making it suitable for Fiat–Shamir
+//! transforms, random-oracle instantiation, and domain separation.
+//!
+//! # Implementations
+//!
+//! * [`poseidon`] – The Poseidon algebraic sponge (prime-field native).
+//! * [`rescue`] – The Rescue algebraic sponge.
+//! * [`merlin`] – Wrapper around the [Merlin](https://merlin.cool/) transcript.
+//!
+//! Enable the `constraints` feature for R1CS gadgets.
+
 use ark_ff::PrimeField;
 #[cfg(not(feature = "std"))]
 use ark_std::vec::Vec;
 
-/// Infrastructure for the constraints counterparts.
+/// R1CS constraint gadgets for cryptographic sponges.
 #[cfg(feature = "constraints")]
 pub mod constraints;
 
 mod absorb;
 pub use absorb::*;
 
-/// The sponge for [Rescue][sad]
-///
-/// [sad]: https://eprint.iacr.org/2020/1143.pdf
+/// The sponge for [Rescue](https://eprint.iacr.org/2020/1143.pdf).
 pub mod rescue;
 
-/// The sponge for Poseidon
+/// The sponge for Poseidon.
 ///
-/// This implementation of Poseidon is entirely from Fractal's implementation in [COS20][cos]
-/// with small syntax changes.
-///
-/// [cos]: https://eprint.iacr.org/2019/1076
+/// This implementation of Poseidon is entirely from Fractal's implementation in
+/// [COS20](https://eprint.iacr.org/2019/1076) with small syntax changes.
 pub mod poseidon;
 
-/// The sponge for [Merlin][merlin]
-///
-/// [merlin]: https://merlin.cool/
-pub mod merlin;
+/// The sponge for [Merlin](https://merlin.cool/).
 
 #[cfg(test)]
 mod test;

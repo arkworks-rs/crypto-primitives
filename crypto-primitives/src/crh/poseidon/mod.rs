@@ -1,3 +1,11 @@
+//! Poseidon algebraic CRH.
+//!
+//! Hashing is performed by absorbing the input into a [`PoseidonSponge`] and
+//! squeezing a single field element.
+//!
+//! **Note:** Automatic parameter generation is not yet implemented; you must
+//! supply a [`PoseidonConfig`] yourself (call `setup` will panic).
+
 use crate::{
     crh::{CRHScheme, TwoToOneCRHScheme},
     sponge::{
@@ -11,6 +19,8 @@ use ark_std::{borrow::Borrow, marker::PhantomData, rand::Rng};
 
 #[cfg(feature = "constraints")]
 pub mod constraints;
+
+/// Poseidon CRH: absorbs a slice of field elements and squeezes one.
 pub struct CRH<F: PrimeField + Absorb> {
     field_phantom: PhantomData<F>,
 }
@@ -39,6 +49,7 @@ impl<F: PrimeField + Absorb> CRHScheme for CRH<F> {
     }
 }
 
+/// Two-to-one Poseidon CRH for use as a Merkle tree inner hash.
 pub struct TwoToOneCRH<F: PrimeField + Absorb> {
     field_phantom: PhantomData<F>,
 }

@@ -1,3 +1,9 @@
+//! Pedersen commitment scheme.
+//!
+//! The commitment is computed as `Commit(m, r) = CRH(m) + r·H`, where `CRH`
+//! is the Pedersen CRH (a multi-scalar multiplication with fixed generators)
+//! and `H` is a separate randomness generator.
+
 use super::CommitmentScheme;
 pub use crate::crh::pedersen::Window;
 use crate::{
@@ -14,19 +20,26 @@ use ark_std::{marker::PhantomData, rand::Rng, UniformRand};
 #[cfg(feature = "constraints")]
 pub mod constraints;
 
+/// Public parameters for the Pedersen commitment: group generators and a
+/// dedicated randomness generator.
 #[derive(Clone)]
 pub struct Parameters<C: CurveGroup> {
+    /// Powers of the randomness base point `H`.
     pub randomness_generator: Vec<C>,
+    /// Window-based generators for the Pedersen CRH.
     pub generators: Vec<Vec<C>>,
 }
 
+/// A Pedersen commitment scheme parameterised by a curve `C` and a window
+/// configuration `W`.
 pub struct Commitment<C: CurveGroup, W: Window> {
     group: PhantomData<C>,
     window: PhantomData<W>,
 }
 
-#[derive(Derivative, CanonicalSerialize)]
-#[derivative(Clone, PartialEq, Debug, Eq, Default)]
+/// Commitment randomness (a scalar field element).
+#[derive(Educe, CanonicalSerialize)]
+#[educe(Clone, PartialEq, Debug, Eq, Default)]
 pub struct Randomness<C: CurveGroup>(pub C::ScalarField);
 
 impl<C: CurveGroup> UniformRand for Randomness<C> {

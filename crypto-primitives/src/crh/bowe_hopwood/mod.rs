@@ -28,14 +28,18 @@ use rayon::prelude::*;
 #[cfg(feature = "constraints")]
 pub mod constraints;
 
+/// Number of bits per chunk in the Bowe–Hopwood encoding.
 pub const CHUNK_SIZE: usize = 3;
 
-#[derive(Derivative, CanonicalSerialize, CanonicalDeserialize)]
-#[derivative(Clone(bound = ""), Default(bound = ""))]
+/// Bowe–Hopwood CRH parameters: one vector of generators per segment.
+#[derive(Educe, CanonicalSerialize, CanonicalDeserialize)]
+#[educe(Clone(bound(false)), Default(bound(false)))]
 pub struct Parameters<P: TECurveConfig> {
+    /// `generators[i][j]` is the `j`-th chunk generator for segment `i`.
     pub generators: Vec<Vec<TEProjective<P>>>,
 }
 
+/// The Bowe–Hopwood Pedersen CRH over a twisted Edwards curve `P`.
 pub struct CRH<P: TECurveConfig, W: pedersen::Window> {
     group: PhantomData<P>,
     window: PhantomData<W>,
@@ -59,6 +63,7 @@ impl<P: TECurveConfig, W: pedersen::Window> CRH<P, W> {
     }
 }
 
+/// Two-to-one Bowe–Hopwood CRH for use as a Merkle tree inner hash.
 pub struct TwoToOneCRH<P: TECurveConfig, W: pedersen::Window> {
     group: PhantomData<P>,
     window: PhantomData<W>,

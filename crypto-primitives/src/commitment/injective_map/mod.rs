@@ -1,3 +1,8 @@
+//! Pedersen commitment composed with an injective map.
+//!
+//! Wraps a [`pedersen::Commitment`] and applies an [`InjectiveMap`] to its
+//! curve-point output to obtain a shorter or field-element-valued commitment.
+
 pub use crate::crh::injective_map::InjectiveMap;
 use crate::{
     commitment::{pedersen, CommitmentScheme},
@@ -9,6 +14,7 @@ use ark_std::{marker::PhantomData, rand::Rng};
 #[cfg(feature = "constraints")]
 pub mod constraints;
 
+/// A Pedersen commitment whose output is post-processed by an [`InjectiveMap`].
 pub struct PedersenCommCompressor<C: CurveGroup, I: InjectiveMap<C>, W: pedersen::Window> {
     _group: PhantomData<C>,
     _compressor: PhantomData<I>,

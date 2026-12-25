@@ -1,3 +1,9 @@
+//! CRH composed with an injective map.
+//!
+//! Wraps a Pedersen CRH and post-composes its curve-point output with an
+//! [`InjectiveMap`] (e.g. extracting the x-coordinate of a twisted Edwards
+//! point) to produce a shorter or more convenient digest.
+
 use crate::{
     crh::{pedersen, CRHScheme, TwoToOneCRHScheme},
     Error,
@@ -13,12 +19,17 @@ use ark_std::{borrow::Borrow, fmt::Debug, hash::Hash, marker::PhantomData, rand:
 #[cfg(feature = "constraints")]
 pub mod constraints;
 
+/// An injective (one-to-one) map from a curve group's affine representation to
+/// a shorter output type.
 pub trait InjectiveMap<C: CurveGroup> {
+    /// The output type of the map.
     type Output: Clone + Eq + Hash + Default + Debug + CanonicalSerialize + CanonicalDeserialize;
 
+    /// Apply the injective map to the affine point `ge`.
     fn injective_map(ge: &C::Affine) -> Result<Self::Output, Error>;
 }
 
+/// Extracts the x-coordinate of a twisted Edwards affine point.
 pub struct TECompressor;
 
 impl<P: TECurveConfig> InjectiveMap<TEProjective<P>> for TECompressor {
@@ -30,6 +41,7 @@ impl<P: TECurveConfig> InjectiveMap<TEProjective<P>> for TECompressor {
     }
 }
 
+/// A Pedersen CRH whose output is post-processed by an [`InjectiveMap`].
 pub struct PedersenCRHCompressor<C: CurveGroup, I: InjectiveMap<C>, W: pedersen::Window> {
     _group: PhantomData<C>,
     _compressor: PhantomData<I>,
@@ -61,6 +73,7 @@ impl<C: CurveGroup, I: InjectiveMap<C>, W: pedersen::Window> CRHScheme
     }
 }
 
+/// Two-to-one variant of [`PedersenCRHCompressor`] for Merkle tree inner hashes.
 pub struct PedersenTwoToOneCRHCompressor<C: CurveGroup, I: InjectiveMap<C>, W: pedersen::Window> {
     _group: PhantomData<C>,
     _compressor: PhantomData<I>,

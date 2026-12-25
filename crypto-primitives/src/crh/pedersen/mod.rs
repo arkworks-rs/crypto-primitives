@@ -1,3 +1,9 @@
+//! Pedersen collision-resistant hash function.
+//!
+//! The hash is a fixed-length multi-scalar multiplication with randomly
+//! sampled generators: `H(m) = Σ_i m_i · G_i`. The input is split into
+//! windows; each window's bits select which generator powers to add.
+
 use crate::{
     crh::{CRHScheme, TwoToOneCRHScheme},
     Error,
@@ -20,16 +26,27 @@ use rayon::prelude::*;
 #[cfg(feature = "constraints")]
 pub mod constraints;
 
+/// A window configuration that determines the input length the Pedersen hash
+/// can process.
+///
+/// `WINDOW_SIZE * NUM_WINDOWS` equals the total number of input bits.
 pub trait Window: Clone {
+    /// The number of bits in each window.
     const WINDOW_SIZE: usize;
+    /// The number of windows.
     const NUM_WINDOWS: usize;
 }
 
+/// Pedersen CRH parameters: one vector of generator powers per window.
 #[derive(Clone, Default, CanonicalSerialize, CanonicalDeserialize)]
 pub struct Parameters<C: CurveGroup> {
+    /// `generators[i][j]` is the `j`-th power-of-two multiple of the `i`-th
+    /// window's base generator.
     pub generators: Vec<Vec<C>>,
 }
 
+/// The Pedersen CRH, parameterised by a curve group `C` and window
+/// configuration `W`.
 pub struct CRH<C: CurveGroup, W: Window> {
     group: PhantomData<C>,
     window: PhantomData<W>,
@@ -129,6 +146,7 @@ impl<C: CurveGroup, W: Window> CRHScheme for CRH<C, W> {
     }
 }
 
+/// Two-to-one Pedersen CRH for use as a Merkle tree inner hash.
 pub struct TwoToOneCRH<C: CurveGroup, W: Window> {
     group: PhantomData<C>,
     window: PhantomData<W>,
