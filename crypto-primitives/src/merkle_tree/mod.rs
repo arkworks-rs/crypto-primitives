@@ -1,3 +1,18 @@
+//! Merkle tree with configurable leaf and inner hash functions.
+//!
+//! The [`MerkleTree`] is a balanced binary hash tree whose leaf layer is
+//! hashed by a [`CRHScheme`] and whose inner nodes are compressed by a
+//! [`TwoToOneCRHScheme`]. Both hash functions, along with the digest types
+//! and a digest converter, are bundled in a [`Config`] trait implementation.
+//!
+//! # Features
+//!
+//! * Single membership proofs ([`Path`]) and batched multi-proofs
+//!   ([`MultiPath`]) with front incremental encoding for compression.
+//! * In-place leaf updates that recompute only the affected path.
+//! * Pre-built configurations in [`configs`] (e.g. Blake3, Poseidon).
+//!
+//! Enable the `constraints` feature for R1CS verification gadgets.
 #![allow(clippy::needless_range_loop)]
 
 /// Defines a trait to chain two types of CRHs.
@@ -22,6 +37,7 @@ use rayon::prelude::*;
 #[cfg(feature = "constraints")]
 pub mod constraints;
 
+/// Pre-built [`Config`] implementations for common hash function combinations.
 pub mod configs;
 
 #[cfg(test)]
@@ -123,7 +139,9 @@ pub trait Config {
     type TwoToOneHash: TwoToOneCRHScheme<Output = Self::InnerDigest>;
 }
 
+/// The public parameters for the inner (two-to-one) hash of a Merkle tree configuration.
 pub type TwoToOneParam<P> = <<P as Config>::TwoToOneHash as TwoToOneCRHScheme>::Parameters;
+/// The public parameters for the leaf hash of a Merkle tree configuration.
 pub type LeafParam<P> = <<P as Config>::LeafHash as CRHScheme>::Parameters;
 
 /// Stores the hashes of a particular path (in order) from root to leaf.

@@ -1,3 +1,15 @@
+//! Digital signature schemes.
+//!
+//! A signature scheme allows a signer to authenticate a message so that any
+//! verifier who knows the signer's public key can check the signature.
+//!
+//! # Implementations
+//!
+//! * [`schnorr`] – Schnorr signatures over a prime-order group, with
+//!   support for public-key and signature randomization.
+//!
+//! Enable the `constraints` feature for R1CS gadgets.
+
 use crate::Error;
 use ark_serialize::CanonicalSerialize;
 use ark_std::{hash::Hash, rand::Rng};
@@ -7,21 +19,30 @@ pub mod constraints;
 #[cfg(feature = "constraints")]
 pub use constraints::*;
 
+/// Schnorr signature scheme.
 pub mod schnorr;
 
+/// A digital signature scheme with optional key/signature randomization.
 pub trait SignatureScheme {
+    /// Public parameters shared by all users (e.g. group generators).
     type Parameters: Clone + Send + Sync;
+    /// A public verification key.
     type PublicKey: CanonicalSerialize + Hash + Eq + Clone + Default + Send + Sync;
+    /// A secret signing key.
     type SecretKey: CanonicalSerialize + Clone + Default;
+    /// A signature value.
     type Signature: Clone + Default + Send + Sync;
 
+    /// Sample public parameters from `rng`.
     fn setup<R: Rng>(rng: &mut R) -> Result<Self::Parameters, Error>;
 
+    /// Generate a fresh key pair `(public_key, secret_key)`.
     fn keygen<R: Rng>(
         pp: &Self::Parameters,
         rng: &mut R,
     ) -> Result<(Self::PublicKey, Self::SecretKey), Error>;
 
+    /// Sign `message` with the secret key `sk`.
     fn sign<R: Rng>(
         pp: &Self::Parameters,
         sk: &Self::SecretKey,
@@ -29,6 +50,9 @@ pub trait SignatureScheme {
         rng: &mut R,
     ) -> Result<Self::Signature, Error>;
 
+    /// Verify `signature` on `message` against the public key `pk`.
+    ///
+    /// Returns `Ok(true)` if the signature is valid.
     fn verify(
         pp: &Self::Parameters,
         pk: &Self::PublicKey,
@@ -36,12 +60,14 @@ pub trait SignatureScheme {
         signature: &Self::Signature,
     ) -> Result<bool, Error>;
 
+    /// Randomize a public key with the given `randomness` bytes.
     fn randomize_public_key(
         pp: &Self::Parameters,
         public_key: &Self::PublicKey,
         randomness: &[u8],
     ) -> Result<Self::PublicKey, Error>;
 
+    /// Randomize a signature with the given `randomness` bytes.
     fn randomize_signature(
         pp: &Self::Parameters,
         signature: &Self::Signature,
