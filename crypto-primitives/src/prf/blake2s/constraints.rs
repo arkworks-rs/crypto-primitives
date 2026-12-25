@@ -177,7 +177,7 @@ fn blake2s_compression<ConstraintF: PrimeField>(
     v[13] ^= (t >> 32) as u32;
 
     if f {
-        v[14] ^= u32::max_value();
+        v[14] ^= u32::MAX;
     }
 
     for i in 0..10 {
